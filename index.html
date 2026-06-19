@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>京东养车 · AI Agent 仿真实训</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- ========== 三栏布局容器 ========== -->
+  <div class="app-container">
+
+    <!-- ===== 左侧：导航边栏 ===== -->
+    <nav class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">
+          <span class="logo-icon">🚗</span>
+          <div>
+            <div class="logo-text">京东养车</div>
+            <div class="logo-sub">AI Agent 仿真实训</div>
+          </div>
+        </div>
+        <div class="role-switcher">
+          <button class="role-btn active" data-role="customer">👤 C端（客户）</button>
+          <button class="role-btn" data-role="operator">⚙️ 运营端</button>
+        </div>
+      </div>
+
+      <!-- 导航菜单（JS动态渲染） -->
+      <div class="sidebar-nav" id="sidebarNav"></div>
+
+      <div class="sidebar-footer">
+        <div class="connection-status">
+          <span class="connection-dot" id="connectionDot"></span>
+          <span id="connectionText">数据已同步</span>
+        </div>
+      </div>
+    </nav>
+
+    <!-- ===== 中间：主内容区 (font-size: 13px) ===== -->
+    <main class="content" id="mainContent">
+
+      <!-- C端：服务目录 -->
+      <section id="view-catalog" class="view">
+        <div class="page-header">
+          <h1 class="page-title">🛒 服务目录</h1>
+          <p class="page-subtitle">选择您需要的养车服务，一键预约</p>
+        </div>
+        <div class="service-grid" id="serviceGrid"></div>
+      </section>
+
+      <!-- C端：预约下单 -->
+      <section id="view-booking" class="view">
+        <div class="page-header">
+          <h1 class="page-title">📅 预约下单</h1>
+          <p class="page-subtitle">填写信息，快速预约养车服务</p>
+        </div>
+        <div id="bookingFormContainer"></div>
+      </section>
+
+      <!-- C端：我的订单 -->
+      <section id="view-myorders" class="view">
+        <div class="page-header">
+          <h1 class="page-title">📋 我的订单</h1>
+          <p class="page-subtitle">查看您的预约订单状态</p>
+        </div>
+        <div class="order-list" id="myOrderList"></div>
+      </section>
+
+      <!-- 运营端：订单队列看板 -->
+      <section id="view-dashboard" class="view">
+        <div class="page-header">
+          <h1 class="page-title">📊 订单队列</h1>
+          <p class="page-subtitle" id="dashboardStats"></p>
+        </div>
+        <div class="kanban-board" id="kanbanBoard"></div>
+      </section>
+
+      <!-- 运营端：优惠券管理 -->
+      <section id="view-coupons" class="view">
+        <div class="page-header">
+          <h1 class="page-title">🎫 优惠券管理</h1>
+          <p class="page-subtitle" id="couponStats"></p>
+        </div>
+        <div id="couponContainer"></div>
+      </section>
+
+      <!-- 运营端：历史记录 -->
+      <section id="view-history" class="view">
+        <div class="page-header">
+          <h1 class="page-title">📝 历史记录</h1>
+          <p class="page-subtitle">已完成的服务订单</p>
+        </div>
+        <div class="history-timeline" id="historyTimeline"></div>
+      </section>
+
+    </main>
+
+    <!-- ===== 右侧：AI 聊天区 (font-size: 16px) ===== -->
+    <aside class="ai-chat" id="aiChat">
+      <div class="chat-header">
+        <span class="chat-header-icon">🤖</span>
+        <span class="chat-header-text">AI 养车助手</span>
+        <span class="chat-header-badge">在线</span>
+      </div>
+
+      <div class="chat-messages" id="chatMessages">
+        <!-- JS动态渲染消息列表 -->
+      </div>
+
+      <div class="chat-quick-actions" id="chatQuickActions">
+        <!-- JS动态渲染快捷操作 -->
+      </div>
+
+      <div class="chat-input-area">
+        <textarea
+          class="chat-input"
+          id="chatInput"
+          placeholder="输入您的问题..."
+          rows="1"
+        ></textarea>
+        <button class="chat-send-btn" id="chatSendBtn">发送</button>
+      </div>
+    </aside>
+
+  </div>
+
+  <!-- Toast 容器 -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- ========== 脚本（顺序加载） ========== -->
+  <script src="js/jddata.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
