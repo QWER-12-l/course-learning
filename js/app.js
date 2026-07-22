@@ -15,6 +15,7 @@
   var currentChatContext = 'catalog';  // AI聊天上下文
   var pendingBookingServiceId = null;  // 待预约的服务ID
   var isAIThinking = false;            // AI是否正在"思考"
+  var _shownMsgIds = {};               // 已显示的消息ID集合（用于去重）
 
   /* ========== DOM 引用 ========== */
   var $ = function (sel) { return document.querySelector(sel); };
@@ -33,14 +34,27 @@
 
   /* ========== 初始化 ========== */
   function init() {
-    JDData.init();
-    renderSidebarNav();
-    switchRole('customer');
-    navigateTo('catalog');
-    initChat();
-    bindGlobalEvents();
-    bindDataEvents();
-    showToast('欢迎来到京东养车仿真实训 🚗', 'info');
+    try {
+      JDData.init();
+    } catch (e) {
+      console.error('[App] JDData 初始化失败:', e);
+      showToast('数据层加载异常，请刷新页面重试', 'error');
+      return;
+    }
+
+    try {
+      renderSidebarNav();
+      switchRole('customer');
+      initChat();
+      bindGlobalEvents();
+      bindDataEvents();
+      showToast('欢迎来到京东养车仿真实训 🚗', 'info');
+    } catch (e) {
+      console.error('[App] UI 初始化失败:', e);
+      // 至少让服务目录可见
+      var catalogView = document.getElementById('view-catalog');
+      if (catalogView) catalogView.classList.add('active');
+    }
   }
 
   /* ========== 侧边栏导航 ========== */
@@ -226,6 +240,28 @@
           '<textarea class="form-textarea" id="bookingNotes" placeholder="如有特殊要求请在此说明（选填）"></textarea>' +
         '</div>' +
 
+        // 优惠券选择（C端用券入口）
+        '<div id="couponPickerArea">' + renderCouponPicker(preselectedService ? preselectedService.price : 0) + '</div>' +
+
+        // 价格明细
+        '<div id="priceSummary" style="background:#f9f9f9;border-radius:6px;padding:12px 14px;margin-bottom:16px;font-size:13px;">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;">' +
+            '<span>服务原价</span>' +
+            '<span style="font-weight:600;">¥' + (preselectedService ? preselectedService.price : '—') + '</span>' +
+          '</div>' +
+          '<div id="discountRow" style="display:none;display:flex;justify-content:space-between;align-items:center;' +
+          'margin-top:6px;color:#e4393c;">' +
+            '<span id="discountLabel">优惠券抵扣</span>' +
+            '<span id="discountValue" style="font-weight:600;">-¥0</span>' +
+          '</div>' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;' +
+          'padding-top:8px;border-top:1px dashed #e8e8e8;font-size:15px;">' +
+            '<span style="font-weight:700;">应付金额</span>' +
+            '<span id="finalPrice" style="font-weight:700;color:#e4393c;font-size:18px;">' +
+              '¥' + (preselectedService ? preselectedService.price : '—') + '</span>' +
+          '</div>' +
+        '</div>' +
+
         '<div class="form-actions">' +
           '<button class="btn btn-primary btn-lg btn-block" data-action="submit-booking">✅ 确认预约</button>' +
         '</div>' +
@@ -234,6 +270,116 @@
     // 如果有预选服务，展示后清除
     if (pendingBookingServiceId) {
       pendingBookingServiceId = null;
+    }
+
+    // 绑定服务切换 → 刷新优惠券列表 + 价格
+    var serviceSelect = document.getElementById('bookingService');
+    if (serviceSelect) {
+      serviceSelect.addEventListener('change', function () {
+        refreshCouponPicker();
+      });
+    }
+  }
+
+  /**
+   * 渲染优惠券选择器（C端预约表单内嵌）
+   * @param {number} orderAmount 当前订单原价
+   */
+  function renderCouponPicker(orderAmount) {
+    if (!orderAmount || orderAmount <= 0) {
+      return '<div class="form-group" style="color:#999;font-size:12px;">' +
+             '💡 请先选择服务，查看可用优惠券</div>';
+    }
+
+    var coupons = JDData.getAvailableCouponsFor(orderAmount);
+
+    if (!coupons.length) {
+      return '<div class="form-group" style="color:#999;font-size:12px;">' +
+             '📭 暂无可用优惠券</div>';
+    }
+
+    var options = '<option value="">— 不使用优惠券 —</option>' +
+      coupons.map(function (c) {
+        var desc = c.type === 'full_reduction'
+          ? '满¥' + c.threshold + '减¥' + c.value
+          : '打' + (c.value / 10) + '折（省¥' + c.discountAmount + '）';
+        var stockNote = (c.stock > 0 && c.stock - c.used <= 5)
+          ? '（仅剩' + (c.stock - c.used) + '张）' : '';
+        return '<option value="' + c.id + '" data-discount="' + c.discountAmount + '">' +
+               '🎫 ' + c.name + ' — ' + desc + ' ' + stockNote + '</option>';
+      }).join('');
+
+    return '<div class="form-group">' +
+             '<label class="form-label">🎫 选择优惠券</label>' +
+             '<select class="form-select" id="bookingCoupon" onchange="window._onCouponChange?.()">' +
+               options +
+             '</select>' +
+             '<span class="form-hint">共 ' + coupons.length + ' 张可用，选券后自动计算优惠</span>' +
+           '</div>';
+  }
+
+  /** 切换服务后刷新优惠券列表 + 价格 */
+  function refreshCouponPicker() {
+    var serviceSelect = document.getElementById('bookingService');
+    var price = 0;
+    if (serviceSelect && serviceSelect.value) {
+      var svc = JDData.getServiceById(serviceSelect.value);
+      price = svc ? svc.price : 0;
+    }
+
+    // 重新渲染优惠券选择区
+    var pickerHTML = renderCouponPicker(price);
+    var couponGroup = document.getElementById('couponPickerArea');
+    if (couponGroup) {
+      couponGroup.outerHTML = '<div id="couponPickerArea">' + pickerHTML + '</div>';
+    }
+
+    // 更新价格摘要
+    updatePriceSummary(price);
+
+    // 绑定新 select 的 change 事件
+    var newCouponSelect = document.getElementById('bookingCoupon');
+    if (newCouponSelect) {
+      newCouponSelect.addEventListener('change', function () {
+        updatePriceSummary(price);
+      });
+    }
+
+    // 暴露全局回调供 inline onchange 使用
+    window._onCouponChange = function () {
+      updatePriceSummary(price);
+    };
+  }
+
+  /** 更新价格摘要（服务原价、折扣、应付） */
+  function updatePriceSummary(basePrice) {
+    var discountRow = document.getElementById('discountRow');
+    var discountLabel = document.getElementById('discountLabel');
+    var discountValue = document.getElementById('discountValue');
+    var finalPriceEl = document.getElementById('finalPrice');
+
+    if (!finalPriceEl) return;
+
+    var discount = 0;
+    var couponName = '';
+
+    var couponSelect = document.getElementById('bookingCoupon');
+    if (couponSelect && couponSelect.value) {
+      var selectedOption = couponSelect.selectedOptions[0];
+      discount = parseFloat(selectedOption.getAttribute('data-discount')) || 0;
+      couponName = selectedOption.textContent.trim();
+    }
+
+    if (discount > 0 && discountRow) {
+      discountRow.style.display = 'flex';
+      if (discountLabel) discountLabel.textContent = '优惠券抵扣（' + couponName.slice(0, 15) + '…）';
+      if (discountValue) discountValue.textContent = '-¥' + discount;
+    } else if (discountRow) {
+      discountRow.style.display = 'none';
+    }
+
+    if (finalPriceEl) {
+      finalPriceEl.textContent = '¥' + Math.max(0, basePrice - discount);
     }
   }
 
@@ -272,6 +418,7 @@
       '</div>';
 
     var cardsHTML = orders.map(function (o) {
+      var hasCoupon = o.discount > 0;
       return '' +
         '<div class="order-card status-' + o.status + '">' +
           '<div class="order-card-header">' +
@@ -283,9 +430,14 @@
             '<span>🚗 ' + o.carModel + '</span>' +
             '<span>🔢 ' + o.carPlate + '</span>' +
           '</div>' +
+          (hasCoupon ? '<div style="font-size:11px;color:#e4393c;margin-bottom:4px;">' +
+            '🎫 ' + o.couponName + '（省 ¥' + o.discount + '）</div>' : '') +
           '<div class="order-card-footer">' +
             '<span>📅 ' + formatDate(o.createdAt) + '</span>' +
-            '<span class="order-price">¥' + o.price + '</span>' +
+            '<span>' +
+              (hasCoupon ? '<span style="text-decoration:line-through;color:#999;margin-right:6px;font-size:11px;">¥' + o.price + '</span>' : '') +
+              '<span class="order-price">¥' + (hasCoupon ? o.finalPrice : o.price) + '</span>' +
+            '</span>' +
           '</div>' +
         '</div>';
     }).join('');
@@ -348,6 +500,7 @@
         html += '<div style="text-align:center;padding:20px;color:#ccc;font-size:12px;">暂无订单</div>';
       } else {
         col.orders.forEach(function (o) {
+          var hasCoupon = o.discount > 0;
           html += '' +
             '<div class="kanban-item">' +
               '<div class="item-name">' + o.serviceName + '</div>' +
@@ -357,8 +510,16 @@
               '</div>' +
               '<div class="item-meta" style="margin-top:2px;">' +
                 '<span>📅 ' + formatDateShort(o.createdAt) + '</span>' +
-                '<span>¥' + o.price + '</span>' +
+                '<span>' +
+                  (hasCoupon
+                    ? '<span style="text-decoration:line-through;color:#999;font-size:10px;">¥' + o.price + '</span> ' +
+                      '<span style="color:#e4393c;">¥' + o.finalPrice + '</span>'
+                    : '¥' + o.price) +
+                '</span>' +
               '</div>' +
+              (hasCoupon
+                ? '<div style="font-size:10px;color:#e4393c;margin-top:2px;">🎫 ' + o.couponName + '</div>'
+                : '') +
               '<div class="item-actions">' +
                 renderOrderActions(o) +
               '</div>' +
@@ -684,6 +845,7 @@
     var carModel   = $('#bookingCarModel') ? $('#bookingCarModel').value.trim() : '';
     var carPlate   = $('#bookingCarPlate') ? $('#bookingCarPlate').value.trim() : '';
     var notes      = $('#bookingNotes') ? $('#bookingNotes').value.trim() : '';
+    var couponId   = $('#bookingCoupon') ? $('#bookingCoupon').value : '';
 
     var result = JDData.createOrder({
       customerName:  name,
@@ -691,6 +853,7 @@
       carModel:      carModel,
       carPlate:      carPlate,
       serviceId:     serviceId,
+      couponId:      couponId,
       notes:         notes
     });
 
@@ -699,15 +862,22 @@
       return;
     }
 
-    showToast('预约成功！订单号：' + result.order.id, 'success');
+    var order = result.order;
+    showToast('预约成功！订单号：' + order.id, 'success');
 
     // AI助手主动发一条消息
+    var discountMsg = order.discount > 0
+      ? '\n🎫 已使用优惠券：**' + order.couponName + '**，优惠 **¥' + order.discount + '**\n' +
+        '实付金额：**¥' + order.finalPrice + '**\n'
+      : '';
+
     var bookingMsg = JDData.addMessage({
       role: 'assistant',
       content: '📋 已为您创建预约订单！\n\n' +
-               '服务：**' + result.order.serviceName + '**\n' +
-               '订单号：`' + result.order.id + '`\n' +
-               '金额：¥' + result.order.price + '\n\n' +
+               '服务：**' + order.serviceName + '**\n' +
+               '订单号：`' + order.id + '`\n' +
+               '原价：¥' + order.price + '\n' +
+               discountMsg + '\n' +
                '当前状态为「待确认」，运营人员将很快确认您的预约。\n' +
                '您可以在「我的订单」中随时查看进度。'
     });
@@ -800,6 +970,7 @@
 
   /** 渲染聊天消息列表 */
   function renderChatMessages() {
+    _shownMsgIds = {};
     var messages = JDData.getMessages();
     var html = '';
     messages.forEach(function (msg) {
@@ -825,8 +996,10 @@
       '</div>';
   }
 
-  /** 追加单条消息到聊天列表 */
+  /** 追加单条消息到聊天列表（自动去重） */
   function appendChatMessage(msg) {
+    if (_shownMsgIds[msg.id]) return;  // 已显示，跳过
+    _shownMsgIds[msg.id] = true;
     var temp = document.createElement('div');
     temp.innerHTML = buildChatBubble(msg);
     domChatMessages.appendChild(temp.firstElementChild);
@@ -1178,10 +1351,9 @@
       }
     });
 
-    // 新消息
+    // 新消息（事件驱动追加，自动去重防止重复渲染）
     JDData.on('message:added', function (data) {
-      // 追加到聊天区（如果消息不是由当前聊天逻辑添加的）
-      // 消息已经在 addMessage 的回调中追加过了，这里处理外部消息
+      appendChatMessage(data.message);
     });
 
     // 跨标签页数据变更

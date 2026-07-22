@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>京东养车 · 数据库 ER 图（真实案例）</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, 'Microsoft YaHei', sans-serif;
+    background: #f0f2f5;
+    color: #333;
+    line-height: 1.8;
+    padding: 30px;
+  }
+  .container { max-width: 1400px; margin: 0 auto; }
+  h1 {
+    text-align: center; font-size: 28px; color: #1a3a5c;
+    padding: 20px; background: #fff; border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 24px;
+  }
+  h2 {
+    font-size: 20px; color: #1F4E79; margin: 32px 0 16px;
+    padding-left: 12px; border-left: 4px solid #2E75B6;
+  }
+  .card {
+    background: #fff; border-radius: 12px; padding: 24px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 24px;
+  }
+  .mermaid {
+    display: flex; justify-content: center;
+    background: #fafbfc; border-radius: 8px; padding: 16px;
+    overflow-x: auto;
+  }
+  .info-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+    gap: 20px; margin-top: 16px;
+  }
+  .info-card {
+    background: #fff; border-radius: 10px; padding: 20px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    border-top: 4px solid #2E75B6;
+  }
+  .info-card.rel-1 { border-top-color: #E74C3C; }
+  .info-card.rel-2 { border-top-color: #3498DB; }
+  .info-card.rel-3 { border-top-color: #2ECC71; }
+  .info-card.rel-4 { border-top-color: #F39C12; }
+  .info-card.rel-5 { border-top-color: #9B59B6; }
+  .info-card h3 { font-size: 15px; color: #333; margin-bottom: 10px; }
+  .info-card .rel { font-family: 'Consolas','Courier New',monospace; font-size: 13px; background: #f5f5f5; padding: 6px 10px; border-radius: 4px; margin: 8px 0; }
+  .info-card p { font-size: 13px; color: #666; }
+  .badge {
+    display: inline-block; padding: 2px 8px; border-radius: 3px;
+    font-size: 11px; font-weight: bold; margin-right: 4px;
+  }
+  .badge-pk { background: #FFF3CD; color: #856404; }
+  .badge-fk { background: #D1ECF1; color: #0C5460; }
+  .badge-calc { background: #F8D7DA; color: #721C24; }
+  .badge-store { background: #D4EDDA; color: #155724; }
+  .constraint-list { list-style: none; padding: 0; }
+  .constraint-list li {
+    padding: 8px 12px; margin: 4px 0; background: #FFF8E1;
+    border-radius: 6px; font-size: 13px; border-left: 3px solid #F39C12;
+  }
+  .data-sample {
+    font-family: 'Consolas','Courier New',monospace;
+    font-size: 12px; background: #f8f9fa; padding: 12px;
+    border-radius: 6px; overflow-x: auto; white-space: pre;
+    margin-top: 10px; color: #555;
+  }
+  .legend {
+    display: flex; gap: 16px; flex-wrap: wrap; margin: 12px 0;
+  }
+  .legend span { font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="container">
+
+<h1>🗄️ 京东养车仿真系统 · 数据库 ER 图（真实案例）</h1>
+
+<!-- ========== 主 ER 图 ========== -->
+<div class="card">
+  <h2>一、实体关系图（Mermaid ER — 基于 database.json 真实结构）</h2>
+  <div class="mermaid">
+erDiagram
+    stores ||--o{ orders : "一个门店有多个订单"
+    stores ||--o{ reviews : "一个门店收到多条评价"
+    services ||--o{ orders : "一个服务被多次预约"
+    coupons ||--o| orders : "一张券可被多个订单使用"
+    orders ||--o| reviews : "一个订单可产生一条评价"
+
+    stores {
+        string id PK "sto_001"
+        string name "京东养车·望京店"
+        string address "北京市朝阳区望京西路乙28号"
+        number lat "39.9956"
+        number lng "116.4683"
+        string phone "010-64120002"
+        boolean is_24h "true"
+        array free_services "免费检查,免费充胎压"
+        enum status "营业中"
+    }
+
+    services {
+        string id PK "svc_001"
+        string name "精致洗车"
+        enum category "洗车,保养,轮胎,美容,安全,检测"
+        string description "整车精细清洗+内饰深度清洁"
+        number price "98元 ★唯一价格来源"
+        string duration "约30分钟"
+        string icon "🧹"
+        boolean available "true ★运营端控制上下架"
+    }
+
+    orders {
+        string id PK "ord_xxx"
+        string store_id FK "→stores.id"
+        string store_name "冗余快照"
+        string service_id FK "→services.id"
+        string service_name "冗余快照"
+        number price "从services.price快照"
+        string coupon_id FK "→coupons.id(可选)"
+        string coupon_name "冗余"
+        number discount "系统计算=券抵扣额"
+        number final_price "系统计算=price-discount"
+        string customer_name "用户填写"
+        string customer_phone "11位手机号"
+        string car_model "用户填写"
+        string car_plate "用户填写"
+        enum status "pending→confirmed→in_progress→completed"
+        string notes "备注"
+        datetime created_at "ISO时间戳"
+        datetime updated_at "ISO时间戳"
+    }
+
+    coupons {
+        string id PK "cop_001"
+        string name "新人专属 首单立减"
+        enum type "full_reduction或discount"
+        number threshold "满150元可用(满减券)"
+        number value "30元(满减)或90=9折(折扣)"
+        number stock "100张库存"
+        number used "0 ★系统累加,不可手改"
+        enum status "active或inactive"
+        date valid_from "2026-06-01"
+        date valid_to "2026-12-31"
+    }
+
+    reviews {
+        string id PK "rev_xxx"
+        string store_id FK "→stores.id"
+        string order_id FK "→orders.id"
+        number rating "1-5分"
+        string comment "评价内容"
+        datetime created_at "ISO时间戳"
+    }
+  </div>
+
+  <div class="legend">
+    <span><span class="badge badge-pk">PK</span> 主键</span>
+    <span><span class="badge badge-fk">FK</span> 外键</span>
+    <span><span class="badge badge-calc">计算字段</span> 系统计算，不可编辑</span>
+    <span><span class="badge badge-store">存储字段</span> 直接存储</span>
+  </div>
+</div>
+
+<!-- ========== 五条关系详解 ========== -->
+<div class="card">
+  <h2>二、五条表间关联关系（逐条拆解）</h2>
+  <div class="info-grid">
+
+    <div class="info-card rel-1">
+      <h3>① stores → orders（一对多）</h3>
+      <div class="rel">stores.id = orders.store_id</div>
+      <p>一个门店有多个订单。C端按门店看服务、运营端按门店看订单队列都依赖此关联。<br>
+      <strong>真实数据：</strong>sto_001（标准店）/ sto_002（望京店）/ sto_003（酒仙桥店）→ 各自的订单列表</p>
+    </div>
+
+    <div class="info-card rel-2">
+      <h3>② services → orders（一对多）</h3>
+      <div class="rel">services.id = orders.service_id</div>
+      <p>一个服务被多次预约。订单原价从 services.price <strong>创建时快照复制</strong>——之后服务调价不影响历史订单。<br>
+      <strong>真实数据：</strong>8项服务（洗车98元/保养299元/轮胎599元…）→ 各自的历史订单</p>
+    </div>
+
+    <div class="info-card rel-3">
+      <h3>③ coupons → orders（一对多，可选）</h3>
+      <div class="rel">coupons.id = orders.coupon_id（可为空）</div>
+      <p>一张券可被多个订单使用（直到 used >= stock）。订单可不选券（coupon_id=null）。<br>
+      <strong>真实数据：</strong>cop_001（满150减30，库存100）/ cop_002（保养9折，库存50）/ cop_003（洗车满99减20，库存100）</p>
+    </div>
+
+    <div class="info-card rel-4">
+      <h3>④ stores → reviews（一对多）</h3>
+      <div class="rel">stores.id = reviews.store_id</div>
+      <p>一个门店有多条评价。<strong>门店评分 = AVG(reviews.rating)</strong>，评价数 = COUNT。<br>
+      ⚠️ 两个都是<strong>计算字段</strong>——stores 表没有 rating/review_count 列！每次请求实时算。</p>
+    </div>
+
+    <div class="info-card rel-5">
+      <h3>⑤ orders → reviews（一对一，可选）</h3>
+      <div class="rel">orders.id = reviews.order_id</div>
+      <p>一个订单完成后可产生一条评价（也可不评价）。<br>
+      ⚠️ 评价需要订单完成后才能写——未完成的订单不展示评价入口。</p>
+    </div>
+
+  </div>
+</div>
+
+<!-- ========== 数据流向图 ========== -->
+<div class="card">
+  <h2>三、数据流向图（运行时架构）</h2>
+  <div class="mermaid">
+flowchart LR
+    subgraph C端["🟢 C端（用户浏览器）"]
+        A1["浏览门店/服务"]
+        A2["选券下单"]
+        A3["查订单状态"]
+        A4["写评价"]
+    end
+
+    subgraph 运营端["🔵 运营端（内部后台）"]
+        B1["服务上下架"]
+        B2["创建/停用券"]
+        B3["订单状态流转"]
+        B4["查看统计"]
+    end
+
+    subgraph API["📡 REST API 层"]
+        C1["GET /api/stores"]
+        C2["GET /api/services"]
+        C3["POST /api/orders"]
+        C4["PATCH /api/orders/:id/status"]
+    end
+
+    subgraph 服务端["🖥️ server.js 业务逻辑"]
+        D1["Haversine距离计算"]
+        D2["优惠券5步校验+核销"]
+        D3["ALLOWED_TRANSITIONS状态机"]
+        D4["评分AVG实时计算"]
+    end
+
+    subgraph DB["🗄️ database.json"]
+        E1[("stores<br>3条")]
+        E2[("services<br>8条")]
+        E3[("coupons<br>3条")]
+        E4[("orders<br>用户产生")]
+        E5[("reviews<br>用户产生")]
+    end
+
+    A1 --> C1 --> D1 --> E1
+    A2 --> C3 --> D2 --> E3
+    A2 --> C3 --> E4
+    A3 --> C2 --> E2
+    A4 --> E5
+    B1 --> C2 --> E2
+    B2 --> E3
+    B3 --> C4 --> D3 --> E4
+    B4 --> E4
+
+    C3 -.->|"价格从services表读取<br>不由客户端传"| E2
+  </div>
+</div>
+
+<!-- ========== 真实数据快照 ========== -->
+<div class="card">
+  <h2>四、真实种子数据快照（database.json 节选）</h2>
+  <div class="info-grid">
+    <div class="info-card rel-1">
+      <h3>📌 stores（3家门店）</h3>
+      <div class="data-sample">[
+  { id:"sto_001", name:"京东养车·标准店",
+    lat:39.9894, lng:116.4796,
+    free_services:["免费检查","免费加玻璃水","免费充胎压"],
+    status:"营业中" },
+  { id:"sto_002", name:"京东养车·望京店",
+    is_24h:true, status:"营业中" },
+  { id:"sto_003", name:"京东养车·酒仙桥店",
+    status:"营业中" }
+]</div>
+    </div>
+    <div class="info-card rel-2">
+      <h3>📌 services（8项服务）</h3>
+      <div class="data-sample">[
+  { id:"svc_001", name:"精致洗车", price:98, category:"洗车" },
+  { id:"svc_002", name:"基础保养", price:299, category:"保养" },
+  { id:"svc_003", name:"机油更换", price:188, category:"保养" },
+  { id:"svc_004", name:"轮胎更换", price:599, category:"轮胎" },
+  { id:"svc_005", name:"四轮定位", price:399, category:"轮胎" },
+  { id:"svc_006", name:"空调清洗", price:199, category:"美容" },
+  { id:"svc_007", name:"刹车检查", price:199, category:"安全" },
+  { id:"svc_008", name:"全车检测", price:299, category:"检测" }
+]</div>
+    </div>
+    <div class="info-card rel-3">
+      <h3>📌 coupons（3张优惠券）</h3>
+      <div class="data-sample">[
+  { id:"cop_001", name:"新人专属 首单立减",
+    type:"full_reduction", threshold:150, value:30,
+    stock:100, used:0 },
+  { id:"cop_002", name:"基础保养9折券",
+    type:"discount", threshold:0, value:90,
+    stock:50, used:0 },
+  { id:"cop_003", name:"精致洗车满99减20",
+    type:"full_reduction", threshold:99, value:20,
+    stock:100, used:0 }
+]</div>
+    </div>
+    <div class="info-card rel-4">
+      <h3>📌 orders（初始为空[]）</h3>
+      <div class="data-sample">[]  ← 用户操作产生数据
+
+下单流程：C端选门店→选服务→选券→填信息
+→ POST /api/orders → 服务端校验→写入JSON
+
+种子数据规则：
+stores/services/coupons → 运营端配置 ✅
+orders/reviews → 初始为空 ✅</div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 关键约束 ========== -->
+<div class="card">
+  <h2>五、关键数据约束（防止 AI 造假的 7 条铁律）</h2>
+  <ul class="constraint-list">
+    <li><strong>① 价格唯一来源：</strong>services.price。订单 price 从服务表<strong>创建时快照</strong>，不由客户端传。即使前端 JS 改数据发假价格，服务端不认。</li>
+    <li><strong>② 状态机不可跳：</strong>orders.status 只走 pending→confirmed→in_progress→completed/cancelled。PATCH 接口在服务端执行 ALLOWED_TRANSITIONS 查表。</li>
+    <li><strong>③ 计算字段不可编辑：</strong>discount / final_price / 门店评分 是算出来的——UI上不能出现 input 框。</li>
+    <li><strong>④ 冗余字段跟着源头：</strong>orders.service_name 跟着 service_id 自动填入，不是用户选的。orders.store_name 同理。</li>
+    <li><strong>⑤ 服务端做业务过滤：</strong>GET /api/services 默认只返回 available=true。客户端 filter = 假联动。</li>
+    <li><strong>⑥ 优惠券核销在服务端：</strong>5步校验（状态→库存→日期→门槛→类型）全部在 server.js 一个事务里，通过后递增 used。</li>
+    <li><strong>⑦ 评分是计算字段：</strong>stores 表没有 rating 和 review_count 列。每次 GET /api/stores/:id 时从 reviews 表实时 AVG+COUNT。</li>
+  </ul>
+</div>
+
+<!-- ========== 查询实例 ========== -->
+<div class="card">
+  <h2>六、真实查询场景（对应 ER 图中的每条关系）</h2>
+  <div class="info-grid">
+    <div class="info-card">
+      <h3>场景1：C端—某门店的服务列表</h3>
+      <div class="rel">GET /api/stores/sto_001 → 取门店信息</div>
+      <div class="rel">GET /api/services → 取上架服务</div>
+      <p>用到关系：无 JOIN——两个独立请求。门店和服务的关联在订单表里（订单同时关联门店+服务），不在门店和服务之间直接关联。</p>
+    </div>
+    <div class="info-card">
+      <h3>场景2：C端—下单用券</h3>
+      <div class="rel">GET /api/coupons/available?amount=299 → 返回可用券</div>
+      <div class="rel">POST /api/orders {store_id, service_id, coupon_id, ...}</div>
+      <p>用到关系：② services→order + ③ coupons→order + ① stores→order。服务端：查服务取价→验券→算折扣→核销used++→写订单。</p>
+    </div>
+    <div class="info-card">
+      <h3>场景3：运营端—改订单状态</h3>
+      <div class="rel">PATCH /api/orders/ord_xxx/status {status:"confirmed"}</div>
+      <p>用到关系：状态机 ALLOWED_TRANSITIONS 查表。pending→confirmed ✅ 合法。pending→completed ❌ 拒绝。<br>不会跨表——只改 orders 表一行。</p>
+    </div>
+    <div class="info-card">
+      <h3>场景4：C端—门店详情含评分</h3>
+      <div class="rel">GET /api/stores/sto_001</div>
+      <p>用到关系：④ stores→reviews。服务端实时计算：AVG(reviews.rating WHERE store_id='sto_001') = 4.7<br>不存 stores 表——每次重新算。</p>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<script>
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: 'default',
+    er: {
+      diagramPadding: 20,
+      entityPadding: 15,
+      fontSize: 12
+    },
+    flowchart: {
+      useMaxWidth: true,
+      htmlLabels: true
+    }
+  });
+</script>
+</body>
+</html>

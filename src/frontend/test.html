@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>诊断</title></head>
+<body>
+<h2>连接诊断</h2>
+<div id="log"></div>
+<script src="/api.js"></script>
+<script>
+var log = document.getElementById('log');
+function p(msg) { log.innerHTML += '<div>'+msg+'</div>'; }
+
+p('1. api.js 加载完成');
+p('2. BASE=' + (typeof BASE !== 'undefined' ? BASE : '未定义'));
+
+API.getStores().then(function(r){
+  p('3. getStores: success=' + r.success + ', data长度=' + (r.data ? r.data.length : 0));
+}).catch(function(e){
+  p('3. getStores 失败: ' + e.message);
+});
+
+API.getServices(null, true).then(function(r){
+  p('4. getServices(all=true): success=' + r.success + ', data长度=' + (r.data ? r.data.length : 0));
+}).catch(function(e){
+  p('4. getServices 失败: ' + e.message);
+});
+
+API.getStats().then(function(r){
+  p('5. getStats: success=' + r.success + ', total=' + (r.data ? r.data.total : 'null'));
+}).catch(function(e){
+  p('5. getStats 失败: ' + e.message);
+});
+
+p('--- 发起请求中 ---');
+</script>
+</body>
+</html>

@@ -338,7 +338,7 @@ var JDData = (function () {
 
   /**
    * 创建订单
-   * @param {Object} orderData - { customerName, customerPhone, carModel, carPlate, serviceId }
+   * @param {Object} orderData - { customerName, customerPhone, carModel, carPlate, serviceId, couponId?, notes? }
    */
   function createOrder(orderData) {
     // 校验必填字段
@@ -360,6 +360,50 @@ var JDData = (function () {
       return { success: false, message: '所选服务不存在' };
     }
 
+    var originalPrice = service.price;
+    var discount = 0;
+    var appliedCoupon = null;
+    var couponName = '';
+
+    // 优惠券核验与核销
+    if (orderData.couponId) {
+      var coupon = _data.coupons.filter(function (c) { return c.id === orderData.couponId; })[0];
+      if (!coupon) {
+        return { success: false, message: '所选优惠券不存在' };
+      }
+      if (coupon.status !== 'active') {
+        return { success: false, message: '该优惠券已失效' };
+      }
+      if (coupon.stock > 0 && coupon.used >= coupon.stock) {
+        return { success: false, message: '该优惠券已被领完' };
+      }
+
+      var now = new Date().toISOString().slice(0, 10);
+      if (coupon.validTo && coupon.validTo < now) {
+        return { success: false, message: '该优惠券已过期' };
+      }
+      if (coupon.validFrom && coupon.validFrom > now) {
+        return { success: false, message: '该优惠券尚未生效' };
+      }
+
+      if (coupon.type === 'full_reduction') {
+        if (originalPrice < coupon.threshold) {
+          return { success: false, message: '未满 ¥' + coupon.threshold + '，无法使用该优惠券' };
+        }
+        discount = coupon.value;
+      } else {
+        // 折扣券：value=90 表示 9折
+        discount = Math.round((originalPrice * (100 - coupon.value)) / 100 * 100) / 100;
+      }
+
+      // 核销：递增已使用数量
+      coupon.used++;
+      appliedCoupon = coupon;
+      couponName = coupon.name;
+    }
+
+    var finalPrice = Math.max(0, originalPrice - discount);
+
     var newOrder = {
       id:            _generateId('ord_'),
       customerName:  orderData.customerName.trim(),
@@ -368,7 +412,11 @@ var JDData = (function () {
       carPlate:      orderData.carPlate.trim(),
       serviceId:     service.id,
       serviceName:   service.name,
-      price:         service.price,
+      price:         originalPrice,
+      discount:      discount,
+      finalPrice:    finalPrice,
+      couponId:      appliedCoupon ? appliedCoupon.id : '',
+      couponName:    couponName,
       status:        'pending',
       createdAt:     _now(),
       updatedAt:     _now(),
@@ -378,6 +426,11 @@ var JDData = (function () {
     _data.orders.push(newOrder);
     _save();
     emit('order:created', { order: _clone(newOrder) });
+
+    if (appliedCoupon) {
+      emit('coupon:used', { coupon: _clone(appliedCoupon), order: _clone(newOrder) });
+    }
+
     return { success: true, order: _clone(newOrder) };
   }
 
@@ -434,6 +487,35 @@ var JDData = (function () {
   function getCouponById(id) {
     var found = _data.coupons.filter(function (c) { return c.id === id; })[0];
     return found ? _clone(found) : null;
+  }
+
+  /**
+   * 获取可用于指定金额的优惠券（C端选券用）
+   * @param {number} orderAmount - 订单原价
+   * @returns {Array} 可用优惠券列表，含 discountAmount 字段
+   */
+  function getAvailableCouponsFor(orderAmount) {
+    var now = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+    return _data.coupons
+      .filter(function (c) {
+        if (c.status !== 'active') return false;
+        if (c.stock > 0 && c.used >= c.stock) return false;
+        if (c.validTo   && c.validTo   < now) return false;
+        if (c.validFrom && c.validFrom > now) return false;
+        if (c.type === 'full_reduction' && orderAmount < c.threshold) return false;
+        return true;
+      })
+      .map(function (c) {
+        var coupon = _clone(c);
+        // 计算实际抵扣金额
+        if (c.type === 'full_reduction') {
+          coupon.discountAmount = c.value;
+        } else {
+          // 折扣券：value=90 表示 9折，保留两位小数
+          coupon.discountAmount = Math.round((orderAmount * (100 - c.value)) / 100 * 100) / 100;
+        }
+        return coupon;
+      });
   }
 
   function createCoupon(data) {
@@ -532,13 +614,22 @@ var JDData = (function () {
 
   function getStats() {
     var stats = { total: 0, pending: 0, confirmed: 0, in_progress: 0, completed: 0, cancelled: 0 };
+
+    // 今日零点（用于过滤今日营收）
+    var now = new Date();
+    var todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
+
     _data.orders.forEach(function (o) {
       stats.total++;
       if (stats[o.status] !== undefined) stats[o.status]++;
     });
+
     stats.revenue = _data.orders
-      .filter(function (o) { return o.status === 'completed'; })
-      .reduce(function (sum, o) { return sum + o.price; }, 0);
+      .filter(function (o) {
+        return o.status === 'completed' && o.updatedAt >= todayStart;
+      })
+      .reduce(function (sum, o) { return sum + (o.finalPrice || o.price); }, 0);
+
     return stats;
   }
 
@@ -573,11 +664,12 @@ var JDData = (function () {
     updateOrderStatus:  updateOrderStatus,
 
     // 优惠券
-    getCoupons:         getCoupons,
-    getCouponById:      getCouponById,
-    createCoupon:       createCoupon,
-    updateCoupon:       updateCoupon,
-    toggleCouponStatus: toggleCouponStatus,
+    getCoupons:              getCoupons,
+    getCouponById:           getCouponById,
+    getAvailableCouponsFor:  getAvailableCouponsFor,
+    createCoupon:            createCoupon,
+    updateCoupon:            updateCoupon,
+    toggleCouponStatus:      toggleCouponStatus,
 
     // 消息
     getMessages:    getMessages,

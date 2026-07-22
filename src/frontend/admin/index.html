@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>京东养车 · 运营端 CMS</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f5f5f5;color:#333;font-size:13px}
+.header{background:#fff;border-bottom:1px solid #e8e8e8;padding:0 20px;height:52px;display:flex;align-items:center;justify-content:space-between}
+.header h1{font-size:15px;color:#e4393c}.header .stats{color:#999;font-size:12px}
+.tabs{display:flex;background:#fff;border-bottom:1px solid #e8e8e8;padding:0 20px}
+.tab{padding:12px 20px;cursor:pointer;border-bottom:2px solid transparent;color:#666;font-size:13px}
+.tab.active{border-bottom-color:#e4393c;color:#e4393c;font-weight:600}
+.main{padding:20px;max-width:1400px;margin:0 auto}
+.toolbar{display:flex;gap:10px;margin-bottom:16px;align-items:center}
+.btn{padding:7px 16px;border:1px solid #d9d9d9;border-radius:4px;cursor:pointer;font-size:12px;background:#fff;color:#333}
+.btn-primary{background:#e4393c;color:#fff;border-color:#e4393c}
+.btn-sm{padding:4px 10px;font-size:11px}.btn-danger{color:#e4393c;border-color:#e4393c}
+table{width:100%;background:#fff;border-radius:6px;overflow:hidden;border-collapse:collapse}
+th{text-align:left;padding:10px 14px;background:#fafafa;font-weight:600;font-size:12px;color:#666;border-bottom:1px solid #e8e8e8}
+td{padding:10px 14px;border-bottom:1px solid #f0f0f0;font-size:13px}
+.badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:500}
+.badge-active{background:#f6ffed;color:#52c41a}.badge-inactive{background:#fff2f0;color:#e4393c}
+.badge-pending{background:#fff7e6;color:#fa8c16}.badge-confirmed{background:#e6f7ff;color:#1890ff}
+.badge-in_progress{background:#fffbe6;color:#faad14}.badge-completed{background:#f6ffed;color:#52c41a}
+.form-group{margin-bottom:12px}.form-label{display:block;font-size:12px;font-weight:600;color:#666;margin-bottom:4px}
+.form-input,.form-select{width:100%;padding:7px 10px;border:1px solid #d9d9d9;border-radius:4px;font-size:13px}
+.form-row{display:flex;gap:12px}.form-row .form-group{flex:1}
+.card{background:#fff;border-radius:6px;padding:16px;margin-bottom:12px}
+.kanban{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.kanban-col{background:#fafafa;border-radius:6px;padding:12px;min-height:200px}
+.kanban-col-header{font-weight:600;font-size:13px;margin-bottom:10px;display:flex;justify-content:space-between}
+.kanban-item{background:#fff;border-radius:4px;padding:10px;margin-bottom:8px;border:1px solid #f0f0f0;font-size:12px}
+.kanban-item .item-service{font-weight:600}.kanban-item .item-meta{color:#999;margin-top:4px}
+.kanban-item .item-actions{margin-top:8px;display:flex;gap:6px}
+.toast{position:fixed;top:20px;right:20px;padding:10px 20px;border-radius:4px;color:#fff;font-size:13px;z-index:9999}
+.toast-success{background:#52c41a}.toast-error{background:#e4393c}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🚗 京东养车 · 运营端 CMS</h1>
+  <span class="stats" id="headerStats"></span>
+</div>
+<div id="offlineBanner" style="display:none;background:#fff2f0;border-bottom:1px solid #ffa39e;padding:8px 20px;color:#e4393c;font-size:12px;text-align:center">
+  ⚠️ 服务端连接失败——请确认已执行 <code>node src/server/server.js</code>
+</div>
+<div class="tabs">
+  <div class="tab active" data-tab="services">🛒 服务管理</div>
+  <div class="tab" data-tab="coupons">🎫 优惠券管理</div>
+  <div class="tab" data-tab="orders">📊 订单看板</div>
+</div>
+
+<div class="main" id="mainContent"></div>
+
+<script>
+// ========== API 层（嵌入式） ==========
+var BASE = 'http://localhost:3000';
+function _req(method, path, body) {
+  var opts = { method: method, headers: { 'Content-Type': 'application/json' } };
+  if (body) opts.body = JSON.stringify(body);
+  return fetch(BASE + path, opts).then(function(res) { return res.json(); })
+    .catch(function() { return { success: false, error: '连接失败', _offline: true }; });
+}
+var API = {
+  getServices: function(cat, all) {
+    var p = [];
+    if (cat && cat !== '全部') p.push('category=' + encodeURIComponent(cat));
+    if (all) p.push('all=true');
+    return _req('GET', '/api/services' + (p.length ? '?' + p.join('&') : ''));
+  },
+  updateService: function(id, body) { return _req('PATCH', '/api/services/' + id, body); },
+  createService: function(body) { return _req('POST', '/api/services', body); },
+  getCoupons: function() { return _req('GET', '/api/coupons'); },
+  createCoupon: function(body) { return _req('POST', '/api/coupons', body); },
+  updateCoupon: function(id, body) { return _req('PATCH', '/api/coupons/' + id, body); },
+  toggleCoupon: function(id) { return _req('PATCH', '/api/coupons/' + id + '/toggle'); },
+  getOrders: function() { return _req('GET', '/api/orders'); },
+  updateOrderStatus: function(id, s) { return _req('PATCH', '/api/orders/' + id + '/status', { status: s }); },
+  getStats: function() { return _req('GET', '/api/stats'); }
+};
+</script>
+<script>
+var currentTab = 'services';
+
+function toast(msg, type) {
+  type=type||'success'; var t=document.createElement('div');
+  t.className='toast toast-'+type; t.textContent=msg;
+  document.body.appendChild(t);
+  setTimeout(function(){ t.remove(); }, 2500);
+}
+
+/* --- 服务管理 --- */
+function renderServices() {
+  API.getServices(null, true).then(function(r){
+    if (!r.success) { document.getElementById('mainContent').innerHTML='<p>加载失败: '+r.error+'</p>'; return; }
+    var services = r.data;
+    var html = '<div class="toolbar"><button class="btn btn-primary" onclick="editService(null)">➕ 新增服务</button></div>';
+    html += '<table><thead><tr><th>图标</th><th>名称</th><th>分类</th><th>价格(¥)</th><th>耗时</th><th>状态</th><th>操作</th></tr></thead><tbody>';
+    services.forEach(function(s){
+      html += '<tr><td>'+s.icon+'</td><td><strong>'+s.name+'</strong></td><td>'+s.category+'</td>'+
+        '<td style="color:#e4393c;font-weight:600">¥'+s.price+'</td><td>'+s.duration+'</td>'+
+        '<td><span class="badge '+(s.available?'badge-active':'badge-inactive')+'">'+(s.available?'上架':'下架')+'</span></td>'+
+        '<td><button class="btn btn-sm" onclick="editService(\''+s.id+'\')">✏️</button> '+
+        '<button class="btn btn-sm '+(s.available?'btn-danger':'')+'" onclick="toggleService(\''+s.id+'\')">'+(s.available?'⬇ 下架':'⬆ 上架')+'</button></td></tr>';
+    });
+    html += '</tbody></table>';
+    document.getElementById('mainContent').innerHTML = html;
+  });
+}
+
+function editService(id) {
+  if (!id) { showServiceForm(null); return; }
+  API.getServices(null, true).then(function(r){
+    var svc = r.success ? r.data.filter(function(s){return s.id===id})[0] : null;
+    showServiceForm(svc);
+  });
+}
+
+function showServiceForm(svc) {
+  var form = '<div class="card"><h3>'+(svc?'✏️ 编辑服务':'➕ 新增服务')+'</h3>';
+  form += '<div class="form-row"><div class="form-group"><label class="form-label">名称</label><input class="form-input" id="esName" value="'+(svc?svc.name:'')+'"></div>';
+  form += '<div class="form-group"><label class="form-label">分类</label><select class="form-select" id="esCat">';
+  ['洗车','保养','美容','轮胎','车品','改装','车险','新能源','安全','检测'].forEach(function(c){
+    form += '<option'+(svc&&svc.category===c?' selected':'')+'>'+c+'</option>';
+  });
+  form += '</select></div></div>';
+  form += '<div class="form-row"><div class="form-group"><label class="form-label">价格(¥)</label><input class="form-input" id="esPrice" type="number" value="'+(svc?svc.price:'')+'"></div>';
+  form += '<div class="form-group"><label class="form-label">耗时</label><input class="form-input" id="esDur" value="'+(svc?svc.duration:'')+'"></div></div>';
+  form += '<div class="form-group"><label class="form-label">图标(emoji)</label><input class="form-input" id="esIcon" value="'+(svc?svc.icon:'')+'"></div>';
+  form += '<button class="btn btn-primary" onclick="saveService(\''+(svc?svc.id:'')+'\')">💾 保存</button> ';
+  form += '<button class="btn" onclick="render()">取消</button></div>';
+  document.getElementById('mainContent').innerHTML = form;
+}
+
+function saveService(id) {
+  var body = { name: document.getElementById('esName').value.trim(), category: document.getElementById('esCat').value,
+    price: Number(document.getElementById('esPrice').value), duration: document.getElementById('esDur').value.trim(),
+    icon: document.getElementById('esIcon').value.trim()||'🔧', available: true };
+  if (!body.name) return toast('请填写服务名称','error');
+  var p = id ? API.updateService(id, body) : API.createService(body);
+  p.then(function(r){ r.success ? toast(id?'服务已更新':'服务已创建') : toast(r.error,'error'); render(); });
+}
+
+function toggleService(id) {
+  API.getServices(null, true).then(function(r){
+    var s = r.data.filter(function(s){return s.id===id})[0];
+    API.updateService(id, { available: !s.available }).then(function(res){
+      res.success ? toast('服务已'+(res.data.available?'上架':'下架')) : toast(res.error,'error');
+      render();
+    });
+  });
+}
+
+/* --- 优惠券管理 --- */
+function renderCoupons() {
+  API.getCoupons().then(function(r){
+    if (!r.success) { document.getElementById('mainContent').innerHTML='<p>加载失败</p>'; return; }
+    var coupons = r.data;
+    var html = '<div class="toolbar"><button class="btn btn-primary" onclick="editCoupon(null)">➕ 新建优惠券</button></div>';
+    html += '<table><thead><tr><th>名称</th><th>类型</th><th>优惠</th><th>库存(剩余/总量)</th><th>有效期</th><th>状态</th><th>操作</th></tr></thead><tbody>';
+    coupons.forEach(function(c){
+      var desc = c.type==='full_reduction' ? '满¥'+c.threshold+'减¥'+c.value : '打'+(c.value/10)+'折';
+      html += '<tr><td><strong>'+c.name+'</strong></td><td>'+(c.type==='full_reduction'?'满减券':'折扣券')+'</td>'+
+        '<td style="color:#e4393c;font-weight:600">'+desc+'</td><td>'+(c.stock-c.used)+' / '+c.stock+'</td>'+
+        '<td>'+(c.valid_from||'—')+' ~ '+(c.valid_to||'—')+'</td>'+
+        '<td><span class="badge '+(c.status==='active'?'badge-active':'badge-inactive')+'">'+(c.status==='active'?'进行中':'已停用')+'</span></td>'+
+        '<td><button class="btn btn-sm" onclick="editCoupon(\''+c.id+'\')">✏️</button> '+
+        '<button class="btn btn-sm" onclick="toggleCpn(\''+c.id+'\')">'+(c.status==='active'?'⏸ 停用':'▶️ 启用')+'</button></td></tr>';
+    });
+    html += '</tbody></table>';
+    document.getElementById('mainContent').innerHTML = html;
+  });
+}
+
+function editCoupon(id) {
+  if (!id) { showCouponForm(null); return; }
+  API.getCoupons().then(function(r){
+    var c = r.success ? r.data.filter(function(x){return x.id===id})[0] : null;
+    showCouponForm(c);
+  });
+}
+
+function showCouponForm(c) {
+  var form = '<div class="card"><h3>'+(c?'✏️ 编辑优惠券':'➕ 新建优惠券')+'</h3>';
+  form += '<div class="form-group"><label class="form-label">名称</label><input class="form-input" id="ecName" value="'+(c?c.name:'')+'"></div>';
+  form += '<div class="form-row"><div class="form-group"><label class="form-label">类型</label><select class="form-select" id="ecType"><option value="full_reduction"'+(c&&c.type==='full_reduction'?' selected':'')+'>满减券</option><option value="discount"'+(c&&c.type==='discount'?' selected':'')+'>折扣券</option></select></div>';
+  form += '<div class="form-group"><label class="form-label">满减门槛(元)</label><input class="form-input" id="ecThr" type="number" value="'+(c?c.threshold:'')+'"></div></div>';
+  form += '<div class="form-row"><div class="form-group"><label class="form-label">优惠值(满减=减多少/折扣=90表9折)</label><input class="form-input" id="ecVal" type="number" value="'+(c?c.value:'')+'"></div>';
+  form += '<div class="form-group"><label class="form-label">库存</label><input class="form-input" id="ecStock" type="number" value="'+(c?c.stock:'')+'"></div></div>';
+  form += '<div class="form-row"><div class="form-group"><label class="form-label">生效日期</label><input class="form-input" id="ecFrom" type="date" value="'+(c?c.valid_from:'')+'"></div>';
+  form += '<div class="form-group"><label class="form-label">失效日期</label><input class="form-input" id="ecTo" type="date" value="'+(c?c.valid_to:'')+'"></div></div>';
+  form += '<button class="btn btn-primary" onclick="saveCoupon(\''+(c?c.id:'')+'\')">💾 保存</button> ';
+  form += '<button class="btn" onclick="render()">取消</button></div>';
+  document.getElementById('mainContent').innerHTML = form;
+}
+
+function saveCoupon(id) {
+  var body = { name: document.getElementById('ecName').value.trim(), type: document.getElementById('ecType').value,
+    threshold: Number(document.getElementById('ecThr').value), value: Number(document.getElementById('ecVal').value),
+    stock: Number(document.getElementById('ecStock').value), valid_from: document.getElementById('ecFrom').value,
+    valid_to: document.getElementById('ecTo').value };
+  if (!body.name) return toast('请填写名称','error');
+  var p = id ? API.updateCoupon(id, body) : API.createCoupon(body);
+  p.then(function(r){ r.success ? toast(id?'优惠券已更新':'优惠券已创建') : toast(r.error,'error'); render(); });
+}
+
+function toggleCpn(id) {
+  API.toggleCoupon(id).then(function(r){
+    r.success ? toast('优惠券已'+(r.data.status==='active'?'启用':'停用')) : toast(r.error,'error');
+    render();
+  });
+}
+
+/* --- 订单看板 --- */
+var STATUS_MAP = { pending:'待确认', confirmed:'已确认', in_progress:'进行中', completed:'已完成', cancelled:'已取消' };
+var COLUMNS = [
+  { key:'pending', title:'⏳ 待确认' }, { key:'confirmed', title:'✅ 已确认' },
+  { key:'in_progress', title:'🔧 进行中' }, { key:'completed', title:'🎉 已完成' }
+];
+
+function renderOrders() {
+  API.getOrders().then(function(r){
+    if (!r.success) { document.getElementById('mainContent').innerHTML='<p>加载失败</p>'; return; }
+    var orders = r.data;
+    var html = '<div class="kanban">';
+    COLUMNS.forEach(function(col){
+      var items = orders.filter(function(o){ return o.status===col.key; });
+      html += '<div class="kanban-col"><div class="kanban-col-header"><span>'+col.title+'</span><span>'+items.length+'</span></div>';
+      if (!items.length) {
+        html += '<div style="text-align:center;padding:20px;color:#ccc;font-size:12px">暂无订单</div>';
+      } else {
+        items.forEach(function(o){
+          html += '<div class="kanban-item"><div class="item-service">'+o.service_name+'</div>'+
+            '<div class="item-meta">👤 '+o.customer_name+' · 🚗 '+o.car_plate+'</div>'+
+            '<div class="item-meta">📅 '+(o.created_at||'').slice(0,10)+' · <strong style="color:#e4393c">¥'+o.final_price+'</strong></div>'+
+            (o.coupon_name ? '<div style="font-size:10px;color:#e4393c">🎫 '+o.coupon_name+'</div>' : '')+
+            '<div class="item-actions">'+renderOrderBtns(o)+'</div></div>';
+        });
+      }
+      html += '</div>';
+    });
+    html += '</div>';
+    document.getElementById('mainContent').innerHTML = html;
+  });
+}
+
+function renderOrderBtns(o) {
+  switch(o.status) {
+    case 'pending': return '<button class="btn btn-sm btn-primary" onclick="changeStatus(\''+o.id+'\',\'confirmed\')">✅ 确认</button> <button class="btn btn-sm btn-danger" onclick="changeStatus(\''+o.id+'\',\'cancelled\')">❌ 取消</button>';
+    case 'confirmed': return '<button class="btn btn-sm btn-primary" onclick="changeStatus(\''+o.id+'\',\'in_progress\')">🔧 开始服务</button> <button class="btn btn-sm btn-danger" onclick="changeStatus(\''+o.id+'\',\'cancelled\')">取消</button>';
+    case 'in_progress': return '<button class="btn btn-sm btn-primary" onclick="changeStatus(\''+o.id+'\',\'completed\')">🎉 完成</button>';
+    default: return '';
+  }
+}
+
+function changeStatus(id, newStatus) {
+  API.updateOrderStatus(id, newStatus).then(function(r){
+    r.success ? toast('订单状态已更新为「'+STATUS_MAP[newStatus]+'」') : toast(r.error,'error');
+    render();
+  });
+}
+
+function render() {
+  API.getStats().then(function(r){
+    document.getElementById('offlineBanner').style.display = r._offline ? 'block' : 'none';
+    var stats = r.success ? r.data : { total:0, pending:0, confirmed:0, revenue:0 };
+    document.getElementById('headerStats').textContent = r._offline ? '⚠️ 离线' : '订单 '+stats.total+' | 待处理 '+(stats.pending+stats.confirmed)+' | 今日营收 ¥'+stats.revenue;
+    if (r._offline) { document.getElementById('mainContent').innerHTML = '<p style="text-align:center;padding:40px;color:#e4393c">⚠️ 无法连接服务端，请确认已启动 <code>node src/server/server.js</code></p>'; return; }
+  });
+
+  switch(currentTab) {
+    case 'services': renderServices(); break;
+    case 'coupons':  renderCoupons(); break;
+    case 'orders':   renderOrders(); break;
+  }
+}
+
+document.querySelector('.tabs').addEventListener('click', function(e){
+  var tab = e.target.closest('.tab');
+  if (!tab) return;
+  currentTab = tab.getAttribute('data-tab');
+  document.querySelectorAll('.tab').forEach(function(t){ t.classList.toggle('active', t===tab); });
+  render();
+});
+
+render();
+</script>
+</body>
+</html>

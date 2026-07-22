@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>京东养车 · C端</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;font-size:13px;background:#e8e8e8;color:#333;display:flex;justify-content:center;min-height:100vh}
+.container{display:flex;max-width:1100px;width:100%;height:100vh}
+.c-end{width:420px;flex-shrink:0;height:100vh;overflow-y:auto;border-right:1px solid #ddd}
+.c-end::-webkit-scrollbar{width:4px}.c-end::-webkit-scrollbar-thumb{background:#ccc;border-radius:2px}
+.c-end.home-bg{background:linear-gradient(180deg,#FF7E5F 0%,#FEB47B 22%,#F5F6F8 38%)}
+.c-end.inner-bg{background:#F5F6F8}
+/* 标注点 */
+.marker{position:absolute;width:18px;height:18px;background:#e4393c;color:#fff;border-radius:50%;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;z-index:5;pointer-events:none}
+.marker-rel{position:relative}
+/* 顶栏 */
+.top-row{display:flex;align-items:center;padding:12px 12px 6px}
+.top-row .city{font-size:17px;font-weight:700;color:#fff;display:flex;align-items:center;gap:1px;cursor:pointer}
+.top-row .city .arr{font-size:7px;opacity:.7;margin-left:1px}
+.top-row .icons{display:flex;align-items:center;gap:16px;margin-left:auto}
+.top-row .icons span{font-size:20px;color:#fff;cursor:pointer;position:relative}
+.top-row .icons .msg::after{content:'7';position:absolute;top:-6px;right:-8px;background:#e4393c;color:#fff;font-size:9px;width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700}
+.search-wrap{padding:0 12px 10px}
+.search-wrap .search-box{background:#fff;border-radius:24px;padding:10px 16px;display:flex;align-items:center;gap:8px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.search-wrap .search-box .s-icon{font-size:16px;color:#999}
+.search-wrap .search-box input{border:none;outline:none;flex:1;font-size:13px;color:#333;background:transparent}
+.search-wrap .search-box input::placeholder{color:#bbb}
+.vehicle-card{background:#fff;margin:0 12px 12px;border-radius:18px;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 3px 12px rgba(0,0,0,.06)}
+.vehicle-card .v-left .v-name{font-size:16px;font-weight:700;color:#1a1a1a}
+.vehicle-card .v-left .v-km{font-size:11px;color:#999;margin-top:3px;display:flex;align-items:center;gap:4px}
+.vehicle-card .v-right{display:flex;align-items:center;gap:14px}
+.vehicle-card .v-right .plate-btn{border:1px solid #e4393c;color:#e4393c;border-radius:16px;padding:5px 14px;font-size:11px;background:#fff;cursor:pointer;font-weight:500}
+.vehicle-card .v-right .car-pic{font-size:44px;line-height:1}
+.jingang{background:#fff;margin:0 12px 10px;border-radius:18px;padding:0 4px 8px;position:relative;box-shadow:0 2px 8px rgba(0,0,0,.04)}
+.jingang .free-bar{display:flex;justify-content:center;margin-bottom:-2px}
+.jingang .free-bar span{background:linear-gradient(180deg,#fff0e0,#ffe8d0);color:#e4393c;font-size:11px;font-weight:600;padding:4px 28px;border-radius:0 0 18px 18px}
+.jingang .jg-grid{display:grid;grid-template-columns:repeat(5,1fr);text-align:center;padding:2px 4px 4px}
+.jingang .jg-item{padding:6px 1px;cursor:pointer;position:relative}
+.jingang .jg-item .jg-icon{width:42px;height:42px;margin:0 auto 4px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px}
+.jingang .jg-item .jg-label{font-size:10px;color:#666}
+.jg-badge{position:absolute;top:0;right:2px;background:#e4393c;color:#fff;font-size:8px;padding:1px 5px;border-radius:8px;white-space:nowrap;font-weight:700}
+.jg-tag{position:absolute;top:2px;right:-4px;border:1px solid #e4393c;color:#e4393c;background:#fff;font-size:7px;padding:0 3px;border-radius:3px;white-space:nowrap}
+.promo-banner{margin:0 12px 10px;background:linear-gradient(135deg,#e4393c,#ff4d4f);border-radius:16px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;color:#fff}
+.promo-banner .pb-text .pb-title{font-size:14px;font-weight:700}
+.promo-banner .pb-text .pb-sub{font-size:10px;opacity:.8;margin-top:2px}
+.pb-go-wrap{position:relative;flex-shrink:0}
+.pb-go-wrap .pb-go{width:38px;height:38px;border-radius:50%;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700}
+.pb-go-wrap .pb-badge{position:absolute;top:-6px;right:-6px;background:#fff;color:#e4393c;font-size:9px;width:17px;height:17px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700}
+.dual-cards{display:flex;gap:8px;margin:0 12px 10px}
+.dc-card{flex:1;border-radius:16px;padding:12px 10px;position:relative;overflow:hidden;min-height:82px}
+.dc-dark{background:#2d2d2d;color:#fff}.dc-light{background:#fff;color:#333;box-shadow:0 1px 4px rgba(0,0,0,.04)}
+.dc-card .dc-title{font-size:13px;font-weight:700;line-height:1.3}
+.dc-card .dc-sub{font-size:10px;margin-top:3px}
+.dc-dark .dc-sub{color:#ffc107}.dc-light .dc-sub{color:#e4393c}
+.dc-card .dc-img{position:absolute;right:6px;bottom:4px;font-size:38px;opacity:.9}
+.store-section{margin:0 12px 12px}
+.store-section .ss-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.store-section .ss-head .ss-title{font-size:15px;font-weight:700}
+.store-section .ss-head .ss-act{display:flex;gap:12px;align-items:center;font-size:12px;color:#666}
+.store-section .ss-head .ss-act span{cursor:pointer}
+.sto-card{background:#fff;border-radius:16px;padding:12px;display:flex;gap:10px;align-items:center;box-shadow:0 2px 8px rgba(0,0,0,.04);cursor:pointer;margin-bottom:6px}
+.sto-card .sto-thumb{width:58px;height:58px;border-radius:12px;flex-shrink:0;background:linear-gradient(135deg,#e4393c,#ff6b6b);display:flex;align-items:center;justify-content:center;font-size:11px;color:#fff;font-weight:700}
+.sto-card .sto-info{flex:1;min-width:0}
+.sto-card .sto-name{font-size:14px;font-weight:700;color:#1a1a1a}
+.sto-card .sto-rating{color:#fa8c10;font-size:11px;margin-top:2px}
+.sto-card .sto-addr{font-size:10px;color:#999;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
+.sto-card .sto-dist{color:#e4393c;font-size:13px;font-weight:600;flex-shrink:0}
+.bottom-nav{position:sticky;bottom:0;background:#fff;border-top:1px solid #e8e8e8;display:flex;padding:4px 0 env(safe-area-inset-bottom,0);z-index:10}
+.bottom-nav .bn-item{flex:1;text-align:center;font-size:9px;color:#999;cursor:pointer;padding:3px 0;position:relative}
+.bottom-nav .bn-item.active{color:#e4393c;font-weight:700}
+.bottom-nav .bn-item .bn-icon{font-size:20px;display:block;margin-bottom:1px}
+.bn-badge{position:absolute;top:2px;left:55%;background:#e4393c;color:#fff;font-size:8px;min-width:15px;height:15px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:700;padding:0 3px}
+/* 子页面 */
+.cat-tabs{display:flex;overflow-x:auto;padding:4px 10px;background:#fff;border-bottom:1px solid #f0f0f0}
+.cat-tab{padding:7px 12px;font-size:12px;cursor:pointer;color:#666;border-bottom:2px solid transparent;white-space:nowrap}
+.cat-tab.active{color:#e4393c;border-bottom-color:#e4393c;font-weight:600}
+.back-bar{padding:8px 10px;font-size:12px;color:#e4393c;cursor:pointer;display:inline-flex;align-items:center;gap:3px;background:#fff;width:100%}
+.svc-list{background:#fff;margin:0 10px 10px;border-radius:12px;overflow:hidden}
+.svc-item{display:flex;padding:10px;gap:8px;align-items:center;cursor:pointer;border-bottom:1px solid #f5f5f5}
+.svc-item:last-child{border-bottom:none}
+.svc-item .v-icon{width:40px;height:40px;border-radius:10px;background:#f5f5f5;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.svc-item .v-info{flex:1;min-width:0}.svc-item .v-name{font-size:13px;font-weight:700}
+.svc-item .v-desc{font-size:10px;color:#999;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:1px}
+.svc-item .v-price{color:#e4393c;font-weight:700;font-size:14px;flex-shrink:0;margin-left:8px}
+.sec-tit{font-size:13px;font-weight:700;padding:8px 10px 4px}
+.detail-top{background:#fff;text-align:center;padding:16px 14px 12px;margin-bottom:6px}
+.detail-top .d-icon{font-size:44px}.detail-top h2{font-size:16px;margin:6px 0 2px}
+.detail-top .d-price{color:#e4393c;font-size:22px;font-weight:700}
+.detail-top .d-dur{color:#999;font-size:11px}.detail-top .d-desc{color:#666;font-size:11px;margin-top:6px;line-height:1.4}
+.form-sect{padding:0 10px}.form-grp{margin-bottom:10px}
+.form-label{display:block;font-size:12px;font-weight:600;margin-bottom:2px}.form-label .req{color:#e4393c}
+.form-input,.form-select{width:100%;padding:9px 10px;border:1px solid #e0e0e0;border-radius:8px;font-size:12px;background:#fff}
+.btn-red{display:block;padding:10px;border:none;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;text-align:center;background:#e4393c;color:#fff;margin:10px}
+.ord-item{background:#fff;margin:0 10px 6px;border-radius:10px;padding:10px;font-size:11px}
+.ord-item .o-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:2px}
+.ord-item .o-svc{font-weight:700;font-size:13px}.ord-item .o-price{color:#e4393c;font-weight:700;font-size:13px}
+.empty-state{text-align:center;padding:40px 20px;color:#ccc;font-size:13px}.empty-state .e-icon{font-size:40px;margin-bottom:8px;display:block}
+.rev-item{padding:8px 10px;border-bottom:1px solid #f5f5f5;font-size:11px}
+/* 右侧面板 */
+.desc-panel{flex:1;background:#fff;overflow-y:auto;padding:16px 20px;height:100vh;border-left:1px solid #ddd}
+.desc-panel::-webkit-scrollbar{width:4px}.desc-panel::-webkit-scrollbar-thumb{background:#ccc;border-radius:2px}
+.desc-panel h3{font-size:14px;color:#e4393c;margin-bottom:10px;padding-bottom:8px;border-bottom:2px solid #e4393c}
+.desc-panel .sec{margin-bottom:14px}
+.desc-panel .sec h4{font-size:13px;font-weight:700;margin-bottom:4px}
+.desc-panel .sec p,.desc-panel .sec li{font-size:12px;color:#555;line-height:1.7}
+.desc-panel .sec ul,.desc-panel .sec ol{padding-left:18px}
+.desc-panel table{width:100%;font-size:11px;border-collapse:collapse;margin-top:4px}
+.desc-panel table th{background:#fafafa;padding:5px 8px;text-align:left;font-weight:600;border:1px solid #eee}
+.desc-panel table td{padding:5px 8px;border:1px solid #eee}
+.tag{display:inline-block;padding:1px 7px;border-radius:3px;font-size:10px;font-weight:500;margin-right:3px}
+.tag-api{background:#e6f7ff;color:#1890ff}.tag-db{background:#f6ffed;color:#52c41a}.tag-ui{background:#f9f0ff;color:#722ed1}
+.flow{background:#f9f9f9;border-radius:6px;padding:8px 12px;font-size:11px;font-family:monospace;line-height:1.8;margin-top:4px}
+.key-table td:first-child{font-weight:700;color:#e4393c;text-align:center;width:30px}
+</style>
+</head>
+<body>
+<div class="container">
+  <div id="cOfflineBanner" style="display:none;position:fixed;top:0;left:0;right:0;z-index:9999;background:#fff2f0;border-bottom:2px solid #ffa39e;padding:12px 16px;color:#e4393c;font-size:13px;text-align:center;font-weight:500">⚠️ 无法连接服务端 — 请确认已启动 <code>node src/server/server.js</code></div>
+  <div class="c-end home-bg" id="cEnd"></div>
+  <div class="desc-panel" id="descPanel"></div>
+</div>
+
+<script>
+var BASE='http://localhost:3000';
+var _r=function(m,p,b){var o={method:m,headers:{'Content-Type':'application/json'}};if(b)o.body=JSON.stringify(b);return fetch(BASE+p,o).then(function(r){return r.json()}).catch(function(){return{success:false,_offline:true,error:'服务端连接失败'}})}
+var API={
+  getStores:function(){return _r('GET','/api/stores')},getStore:function(id){return _r('GET','/api/stores/'+id)},
+  getServices:function(c){var q=c&&c!=='全部'?'?category='+encodeURIComponent(c):'';return _r('GET','/api/services'+q)},
+  getService:function(id){return _r('GET','/api/services/'+id)},
+  getCoupons:function(a){return _r('GET','/api/coupons/available?amount='+a)},
+  getOrders:function(f){var p=f&&f.phone?'?phone='+f.phone:'';return _r('GET','/api/orders'+p)},
+  createOrder:function(b){return _r('POST','/api/orders',b)},
+  getReviews:function(sid){return _r('GET','/api/reviews?store_id='+sid)}
+};
+var pg='home',cat='全部',svId=null,stId=null,uLa=39.99,uLo=116.48,isOffline=false;
+var $c=document.getElementById('cEnd'),$d=document.getElementById('descPanel');
+function dm(l1,n1,l2,n2){var R=6371,a=(l2-l1)*Math.PI/180,b=(n2-n1)*Math.PI/180;var s=Math.sin(a/2)**2+Math.cos(l1*Math.PI/180)*Math.cos(l2*Math.PI/180)*Math.sin(b/2)**2;return R*2*Math.atan2(Math.sqrt(s),Math.sqrt(1-s))}
+function fd(km){return km<1?Math.round(km*1000)+'m':km.toFixed(1)+'km'}
+function go(p){pg=p;render()}
+
+function nav(active){
+  var items=[{id:'home',icon:'🏠',label:'首页'},{id:'cat',icon:'📂',label:'分类'},{id:'stores',icon:'🏪',label:'门店'},{id:'cart',icon:'🛒',label:'购物车',badge:'2'},{id:'me',icon:'👤',label:'我的'}];
+  var h='<div class="bottom-nav">';
+  items.forEach(function(it){h+='<div class="bn-item'+(it.id===active?' active':'')+'" onclick="handleNav(\''+it.id+'\')">'+(it.badge?'<span class="bn-badge">'+it.badge+'</span>':'')+'<span class="bn-icon">'+it.icon+'</span>'+it.label+'</div>'});
+  return h+'</div>';
+}
+function handleNav(n){if(n==='home')go('home');else if(n==='cat'){cat='全部';go('svc-list')}else if(n==='stores')go('home');else if(n==='cart')go('orders');else if(n==='me')go('orders')}
+
+function desc(type){
+  var h='';
+  if(type==='home'){
+    h+='<h3>📱 首页 — 标注说明</h3>';
+    h+='<table class="key-table"><tr><th>#</th><th>元素</th><th>类型</th><th>说明</th></tr>';
+    h+='<tr><td>①</td><td>定位选择器</td><td><span class="tag tag-ui">交互</span></td><td>显示当前城市"上海"，点击可切换城市</td></tr>';
+    h+='<tr><td>②</td><td>扫一扫 / 消息</td><td><span class="tag tag-ui">入口</span></td><td>扫码+消息通知，角标7表示未读消息数</td></tr>';
+    h+='<tr><td>③</td><td>搜索框</td><td><span class="tag tag-ui">输入</span></td><td>白色胶囊，placeholder"优惠加油"由运营端配置</td></tr>';
+    h+='<tr><td>④</td><td>车辆卡片</td><td><span class="tag tag-db">数据展示</span></td><td>绑定的车辆信息（型号/里程/车牌），右侧插图+填写车牌按钮</td></tr>';
+    h+='<tr><td>⑤</td><td>免费领横幅</td><td><span class="tag tag-ui">运营位</span></td><td>粉色半圆横幅，横跨金刚区顶部，促销引流</td></tr>';
+    h+='<tr><td>⑥</td><td>金刚区（14图标）</td><td><span class="tag tag-ui">导航入口</span></td><td>5列网格，做保养带热门角标，换轮胎带上门安装标签</td></tr>';
+    h+='<tr><td>⑦</td><td>营销Banner</td><td><span class="tag tag-ui">运营位</span></td><td>红底，养车服务低至1元，GO按钮带角标3</td></tr>';
+    h+='<tr><td>⑧</td><td>双卡片活动区</td><td><span class="tag tag-ui">运营位</span></td><td>左黑底轮胎半价，右白底保养6折，图文并茂</td></tr>';
+    h+='<tr><td>⑨</td><td>附近门店</td><td><span class="tag tag-api">API驱动</span></td><td>GET /api/stores，按距离排序，JD红标+⭐评分+距离</td></tr>';
+    h+='<tr><td>⑩</td><td>底部导航栏</td><td><span class="tag tag-ui">全局导航</span></td><td>5Tab，首页红色高亮，购物车角标2</td></tr>';
+    h+='</table>';
+    h+='<div class="sec" style="margin-top:12px"><h4>视觉参数</h4><table><tr><th>参数</th><th>值</th></tr><tr><td>顶部渐变</td><td>#FF7E5F → #FEB47B → #F5F6F8</td></tr><tr><td>卡片圆角</td><td>16-24px</td></tr><tr><td>阴影</td><td>0 2px 8px rgba(0,0,0,.04~.06)</td></tr><tr><td>间距</td><td>10-12px</td></tr></table></div>';
+  } else if(type==='svc-list'){h+='<h3>🛒 服务列表</h3><div class="sec"><p>接口: <span class="tag tag-api">GET /api/services</span></p><p>只返回 available=true，价格唯一来源 services.price</p></div>'}
+  else if(type==='svc-detail'){h+='<h3>🔍 服务详情</h3><div class="sec"><p>接口: <span class="tag tag-api">GET /api/services/:id</span></p><p>可服务门店按距离排序</p></div>'}
+  else if(type==='sto-detail'){h+='<h3>🏪 门店详情</h3><div class="sec"><p>接口: <span class="tag tag-api">GET /api/stores/:id</span> + services + reviews</p><p>评分=AVG 评价数=COUNT — 计算字段</p></div>'}
+  else if(type==='book'){h+='<h3>📅 预约下单</h3><div class="sec"><p>接口: <span class="tag tag-api">POST /api/orders</span></p><div class="flow">①校验必填 ②校验手机号 ③查门店+服务→取price ④券核验(status/stock/有效期/门槛) ⑤计算discount ⑥final_price ⑦券used++ ⑧生成order ⑨writeDB</div></div>'}
+  else if(type==='orders'){h+='<h3>📋 我的订单</h3><div class="sec"><p>接口: <span class="tag tag-api">GET /api/orders?phone=</span></p><p>状态机: pending→confirmed→in_progress→completed</p></div>'}
+  $d.innerHTML=h;
+}
+
+function render(){
+  document.getElementById('cOfflineBanner').style.display=isOffline?'block':'none';
+  if(isOffline){$c.innerHTML='<div style="text-align:center;padding:60px 20px;color:#e4393c;background:#fff5f5;min-height:200px"><div style="font-size:40px;margin-bottom:12px">⚠️</div><div style="font-size:15px;font-weight:700;margin-bottom:6px">无法连接服务端</div><div style="font-size:12px;color:#999">请确认已启动 <code>node src/server/server.js</code></div></div>';return}
+  if(pg==='home'){loadHome();desc('home')}
+  else if(pg==='svc-list'){loadSvcList();desc('svc-list')}
+  else if(pg==='svc-detail'){loadSvcDetail();desc('svc-detail')}
+  else if(pg==='sto-detail'){loadStoDetail();desc('sto-detail')}
+  else if(pg==='book'){loadBook();desc('book')}
+  else if(pg==='orders'){loadOrders();desc('orders')}
+}
+
+function loadHome(){
+  $c.className='c-end home-bg';
+  var jgItems=[{icon:'🔧',label:'做保养',bg:'#fff0e0',badge:'热门'},{icon:'🛞',label:'换轮胎',bg:'#e6f7ff',tag:'上门安装'},{icon:'🧹',label:'洗车美容',bg:'#f0f5ff'},{icon:'⛽',label:'京品加油',bg:'#fff7e6'},{icon:'👑',label:'MAX会员',bg:'#f9f0ff'},{icon:'🔋',label:'换电瓶',bg:'#e6fffb'},{icon:'⚡',label:'火花塞',bg:'#fff2e8'},{icon:'🛢️',label:'换机油',bg:'#f6ffed'},{icon:'❄️',label:'空调清洗',bg:'#f0f5ff'},{icon:'🔍',label:'全车检测',bg:'#fff7e6'},{icon:'🛑',label:'刹车系统',bg:'#fff0e0'},{icon:'💧',label:'玻璃水',bg:'#e6f7ff'},{icon:'🔑',label:'车钥匙',bg:'#f9f0ff'},{icon:'📦',label:'更多',bg:'#f5f5f5'}];
+  var jgHTML=jgItems.map(function(it,i){var marker=i===0?'<span class="marker" style="top:-4px;left:4px">⑥</span>':'';return '<div class="jg-item marker-rel" onclick="go(\'svc-list\')">'+marker+'<div class="jg-icon" style="background:'+it.bg+'">'+it.icon+'</div><div class="jg-label">'+it.label+'</div>'+(it.badge?'<span class="jg-badge">'+it.badge+'</span>':'')+(it.tag?'<span class="jg-tag">'+it.tag+'</span>':'')+'</div>'}).join('');
+
+  var h='';
+  // ① 定位
+  h+='<div class="top-row marker-rel"><span class="marker" style="top:4px;left:4px">①</span><span class="city">上海<span class="arr">▼</span></span><div class="icons"><span class="marker-rel" style="margin-right:-8px"><span class="marker" style="top:-4px;left:-8px">②</span></span><span>📷</span><span class="msg">🔔</span></div></div>';
+  // ③ 搜索
+  h+='<div class="search-wrap marker-rel"><span class="marker" style="top:4px;left:0">③</span><div class="search-box"><span class="s-icon">🔍</span><input placeholder="优惠加油" readonly></div></div>';
+  // ④ 车辆卡片
+  h+='<div class="vehicle-card marker-rel"><span class="marker" style="top:6px;left:4px">④</span><div class="v-left"><div class="v-name">AITO 问界 问界M7</div><div class="v-km">33000KM <span style="color:#ccc;cursor:pointer">✎</span></div></div><div class="v-right"><button class="plate-btn">填写车牌</button><span class="car-pic">🚙</span></div></div>';
+  // ⑤⑥ 金刚区
+  h+='<div class="jingang marker-rel"><span class="marker" style="top:-6px;left:50%;margin-left:-9px">⑤</span><div class="free-bar"><span>🎁 免费领</span></div><div class="jg-grid">'+jgHTML+'</div></div>';
+  // ⑦ Banner
+  h+='<div class="promo-banner marker-rel"><span class="marker" style="top:4px;left:4px">⑦</span><div class="pb-text"><div class="pb-title">养车服务低至1元</div><div class="pb-sub">新人专享 · 限时特惠</div></div><div class="pb-go-wrap"><div class="pb-go">GO</div><div class="pb-badge">3</div></div></div>';
+  // ⑧ 双卡片
+  h+='<div class="dual-cards marker-rel"><span class="marker" style="top:4px;left:-2px">⑧</span><div class="dc-card dc-dark"><div class="dc-title">晚8点抢<br>轮胎半价</div><div class="dc-sub">99元轮胎限量抢</div><span class="dc-img">🛞</span></div><div class="dc-card dc-light"><div class="dc-title">保养用品<br>6折起</div><div class="dc-sub">机油·滤芯·更多</div><span class="dc-img">🛢️</span></div></div>';
+  // ⑨ 附近门店
+  h+='<div class="store-section marker-rel"><span class="marker" style="top:0;left:0">⑨</span><div class="ss-head"><span class="ss-title">📍 附近门店</span><div class="ss-act"><span>❤️ 关注</span><span>更多 ›</span></div></div><div id="storeList"><div style="text-align:center;padding:16px;color:#ccc;font-size:11px">⏳ 加载门店…</div></div></div>';
+  // ⑩ 底部导航
+  h+='<div class="marker-rel">'+nav('home')+'</div>';
+  $c.innerHTML=h;
+
+  // 加载门店数据
+  API.getStores().then(function(r){
+    if(r._offline){isOffline=true;render();return;}
+    if(!r.success)return;
+    isOffline=false;document.getElementById('cOfflineBanner').style.display='none';
+    var stores=r.data.filter(function(s){return s.status==='营业中'});
+    if(!stores.length)return;
+    stores.sort(function(a,b){return dm(uLa,uLo,a.lat,a.lng)-dm(uLa,uLo,b.lat,b.lng)});
+    var el=document.getElementById('storeList');
+    if(!el)return;
+    el.innerHTML=stores.map(function(s){
+      return '<div class="sto-card" onclick="stId=\''+s.id+'\';go(\'sto-detail\')"><div class="sto-thumb">JD</div><div class="sto-info"><div class="sto-name">【京东养车】'+s.name.replace('京东养车·','')+'</div><div class="sto-rating">★ 京东养车 5.00</div><div class="sto-addr">'+(s.address||'').slice(0,20)+'...</div></div><div class="sto-dist">'+fd(dm(uLa,uLo,s.lat,s.lng))+'</div></div>';
+    }).join('');
+  });
+}
+
+function loadSvcList(){
+  $c.className='c-end inner-bg';
+  API.getServices(cat).then(function(r){
+    if(r._offline){isOffline=true;render();return;}
+    isOffline=false;document.getElementById('cOfflineBanner').style.display='none';
+    var svcs=r.success?r.data:[];
+    var allCats=['全部','洗车','保养','美容','轮胎','车品','改装','车险','新能源','安全','检测'];
+    var h='<div class="back-bar" onclick="go(\'home\')">‹ 返回首页</div>';
+    h+='<div class="cat-tabs">'+allCats.map(function(c){return '<div class="cat-tab'+(c===cat?' active':'')+'" onclick="cat=\''+c+'\';go(\'svc-list\')">'+c+'</div>'}).join('')+'</div>';
+    if(!svcs.length)h+='<div class="empty-state"><span class="e-icon">📭</span>该分类暂无服务</div>';
+    h+='<div class="svc-list">'+svcs.map(function(s){return '<div class="svc-item" onclick="svId=\''+s.id+'\';go(\'svc-detail\')"><div class="v-icon">'+s.icon+'</div><div class="v-info"><div class="v-name">'+s.name+'</div><div class="v-desc">'+s.description+'</div></div><div class="v-price">¥'+s.price+'</div></div>'}).join('')+'</div>';
+    h+=nav('cat');
+    $c.innerHTML=h;
+  });
+}
+
+function loadSvcDetail(){
+  $c.className='c-end inner-bg';
+  API.getService(svId).then(function(r){
+    if(!r.success){go('svc-list');return}
+    var s=r.data;
+    var h='<div class="back-bar" onclick="go(\'svc-list\')">‹ 返回</div>';
+    h+='<div class="detail-top"><div class="d-icon">'+s.icon+'</div><h2>'+s.name+'</h2><div class="d-price">¥'+s.price+'</div><div class="d-dur">⏱ '+s.duration+'</div><div class="d-desc">'+s.description+'</div></div>';
+    h+='<div class="sec-tit">🏪 可服务门店</div>';
+    API.getStores().then(function(sr){
+      var stores=sr.success?sr.data.filter(function(st){return st.status==='营业中'}):[];
+      stores.sort(function(a,b){return dm(uLa,uLo,a.lat,a.lng)-dm(uLa,uLo,b.lat,b.lng)});
+      h+='<div class="svc-list">'+stores.map(function(st){return '<div class="svc-item" onclick="stId=\''+st.id+'\';go(\'book\')"><div class="v-icon">🏪</div><div class="v-info"><div class="v-name">'+st.name+'</div><div class="v-desc">'+st.address+'</div></div><div style="color:#e4393c;font-size:12px;flex-shrink:0">'+fd(dm(uLa,uLo,st.lat,st.lng))+'</div></div>'}).join('')+'</div>';
+      h+='<button class="btn-red" onclick="stId=null;go(\'book\')">📅 立即预约</button>'+nav('cat');
+      $c.innerHTML=h;
+    });
+  });
+}
+
+function loadStoDetail(){
+  $c.className='c-end inner-bg';
+  API.getStore(stId).then(function(r){
+    if(!r.success){go('home');return}
+    var s=r.data,d=fd(dm(uLa,uLo,s.lat,s.lng));
+    var h='<div class="back-bar" onclick="go(\'home\')">‹ 返回</div>';
+    h+='<div class="detail-top"><div class="d-icon">🏪</div><h2>'+s.name+'</h2><div style="font-size:11px;color:#999;margin-top:3px">📍 '+s.address+' · '+d+' · '+(s.is_24h?'24H':'营业中')+'</div><div style="margin-top:4px"><span style="color:#fa8c10;font-weight:600">⭐'+(s.rating||0)+'</span> ('+(s.review_count||0)+'条评价)</div></div>';
+    API.getServices().then(function(sr){
+      var svcs=sr.success?sr.data:[];
+      h+='<div class="sec-tit">🛒 店内服务</div><div class="svc-list">'+svcs.map(function(sv){return '<div class="svc-item" onclick="svId=\''+sv.id+'\';stId=\''+stId+'\';go(\'book\')"><div class="v-icon">'+sv.icon+'</div><div class="v-info"><div class="v-name">'+sv.name+'</div><div class="v-desc">'+sv.description+'</div></div><div class="v-price">¥'+sv.price+'</div></div>'}).join('')+'</div>';
+      API.getReviews(stId).then(function(rr){
+        var revs=rr.success?rr.data:[];
+        h+='<div class="sec-tit">💬 用户评价 ('+revs.length+')</div>';
+        if(!revs.length)h+='<div class="empty-state"><span class="e-icon">💬</span>暂无评价</div>';
+        h+='<div class="svc-list">'+revs.map(function(rv){return '<div class="rev-item"><span style="color:#fa8c10">'+'⭐'.repeat(rv.rating)+'</span> <span style="font-size:9px;color:#999">'+(rv.created_at||'').slice(0,10)+'</span><div style="margin-top:2px;color:#666">'+(rv.comment||'')+'</div></div>'}).join('')+'</div>';
+        $c.innerHTML=h+nav('stores');
+      });
+    });
+  });
+}
+
+function loadBook(){
+  $c.className='c-end inner-bg';
+  API.getServices().then(function(r1){var svcs=r1.success?r1.data:[];API.getStores().then(function(r2){
+    var stos=r2.success?r2.data.filter(function(s){return s.status==='营业中'}):[];
+    var sv=svId?svcs.filter(function(s){return s.id===svId})[0]:null;
+    var st=stId?stos.filter(function(s){return s.id===stId})[0]:null;
+    var pr=sv?sv.price:0;
+    var h='<div class="back-bar" onclick="go(\'home\')">‹ 返回</div><div style="padding:6px 10px;font-size:15px;font-weight:700">📅 预约下单</div>';
+    if(sv||st)h+='<div style="background:#fff7e6;margin:0 10px 8px;padding:7px 10px;border-radius:6px;font-size:11px;color:#fa8c16">📌 '+(st?st.name+' · ':'')+(sv?sv.name+' ¥'+sv.price:'')+'</div>';
+    h+='<div class="form-sect"><div class="form-grp"><label class="form-label">门店 <span class="req">*</span></label><select class="form-select" id="bStore"><option value="">— 请选择 —</option>'+stos.map(function(s){return'<option value="'+s.id+'"'+(st&&st.id===s.id?' selected':'')+'>'+s.name+'</option>'}).join('')+'</select></div>';
+    h+='<div class="form-grp"><label class="form-label">服务 <span class="req">*</span></label><select class="form-select" id="bService" onchange="onSvcChg()"><option value="">— 请选择 —</option>'+svcs.map(function(s){return'<option value="'+s.id+'" data-p="'+s.price+'"'+(sv&&sv.id===s.id?' selected':'')+'>'+s.icon+' '+s.name+' — ¥'+s.price+'</option>'}).join('')+'</select></div>';
+    h+='<div class="form-grp"><label class="form-label">姓名 <span class="req">*</span></label><input class="form-input" id="bName" placeholder="请输入姓名"></div>';
+    h+='<div class="form-grp"><label class="form-label">手机号 <span class="req">*</span></label><input class="form-input" id="bPhone" type="tel" placeholder="请输入11位手机号"></div>';
+    h+='<div class="form-grp"><label class="form-label">车型 <span class="req">*</span></label><input class="form-input" id="bCar" placeholder="例如：丰田卡罗拉 2023款"></div>';
+    h+='<div class="form-grp"><label class="form-label">车牌号 <span class="req">*</span></label><input class="form-input" id="bPlate" placeholder="例如：京A12345"></div>';
+    h+='<div class="form-grp"><label class="form-label">优惠券</label><select class="form-select" id="bCoupon" onchange="updPr()"><option value="">— 不使用 —</option></select><span style="font-size:10px;color:#999" id="cpnHint"></span></div>';
+    h+='<div style="background:#f9f9f9;border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:11px"><div style="display:flex;justify-content:space-between"><span>原价</span><span id="origPrice">¥'+pr+'</span></div><div id="discRow" style="display:none;margin-top:3px;color:#e4393c;justify-content:space-between"><span>抵扣</span><span id="discVal">-¥0</span></div><div style="display:flex;justify-content:space-between;margin-top:4px;padding-top:4px;border-top:1px dashed #e0e0e0;font-size:15px;font-weight:700"><span>应付</span><span id="finalPrice" style="color:#e4393c">¥'+pr+'</span></div></div>';
+    h+='<button class="btn-red" onclick="submit()">✅ 确认预约</button></div>'+nav('cat');
+    $c.innerHTML=h;
+    if(pr)ldCpn(pr);
+  })})
+}
+function ldCpn(a){API.getCoupons(a).then(function(r){var cs=r.success?r.data:[];var s=document.getElementById('bCoupon'),t=document.getElementById('cpnHint');if(s)s.innerHTML='<option value="">— 不使用 —</option>'+cs.map(function(c){return'<option value="'+c.id+'" data-d="'+c.discountAmount+'">'+c.name+'（省¥'+c.discountAmount+'）</option>'}).join('');if(t)t.textContent='共 '+cs.length+' 张可用'})}
+function submit(){var b={store_id:document.getElementById('bStore').value,service_id:document.getElementById('bService').value,customer_name:document.getElementById('bName').value.trim(),customer_phone:document.getElementById('bPhone').value.trim(),car_model:document.getElementById('bCar').value.trim(),car_plate:document.getElementById('bPlate').value.trim(),coupon_id:document.getElementById('bCoupon').value||null};API.createOrder(b).then(function(r){if(!r.success){alert(r.error);return}alert('预约成功！订单号：'+r.data.id);go('orders')})}
+
+function loadOrders(){
+  $c.className='c-end inner-bg';
+  var h='<div class="back-bar" onclick="go(\'home\')">‹ 返回</div><div style="padding:6px 10px;font-size:15px;font-weight:700">📋 我的订单</div>';
+  h+='<div style="padding:6px 10px"><div style="display:flex;gap:6px"><input class="form-input" id="ordPhone" type="tel" placeholder="输入手机号查询" style="flex:1"><button class="btn-red" style="width:auto;padding:7px 14px;font-size:12px;margin:0" onclick="schOrd()">🔍 查询</button></div></div><div id="orderList"></div>';
+  $c.innerHTML=h+nav('me');schOrd();
+}
+function schOrd(){var ph=(document.getElementById('ordPhone')||{}).value||'';API.getOrders(ph?{phone:ph}:null).then(function(r){var os=r.success?r.data:[];var lb={pending:'待确认',confirmed:'已确认',in_progress:'进行中',completed:'已完成',cancelled:'已取消'};var el=document.getElementById('orderList');if(!el)return;if(!os.length){el.innerHTML='<div class="empty-state"><span class="e-icon">📭</span>暂无订单</div>';return}el.innerHTML=os.map(function(o){return'<div class="ord-item"><div class="o-row"><span class="o-svc">'+o.service_name+'</span><span style="font-size:9px;padding:1px 6px;border-radius:8px;background:#f5f5f5;color:#666">'+(lb[o.status]||o.status)+'</span></div><div class="o-row" style="color:#999">'+o.store_name+'</div><div class="o-row"><span style="font-size:10px;color:#999">'+(o.created_at||'').slice(0,10)+'</span><span class="o-price">'+(o.discount>0?'<span style="text-decoration:line-through;color:#999;font-size:10px">¥'+o.price+'</span> ':'')+'¥'+o.final_price+'</span></div>'+(o.coupon_name?'<div style="font-size:9px;color:#e4393c;margin-top:1px">🎫 '+o.coupon_name+'</div>':'')+'</div>'}).join('')})}
+
+window.onSvcChg=function(){updPr();var s=document.getElementById('bService');var p=s&&s.value?Number((s.selectedOptions[0]||{}).getAttribute('data-p'))||0:0;if(p)ldCpn(p)}
+window.updPr=function(){var s=document.getElementById('bService');var base=s&&s.value?Number((s.selectedOptions[0]||{}).getAttribute('data-p'))||0:0;var disc=0;var cs=document.getElementById('bCoupon');if(cs&&cs.value)disc=Number((cs.selectedOptions[0]||{}).getAttribute('data-d'))||0;var o=document.getElementById('origPrice'),d=document.getElementById('discRow'),dv=document.getElementById('discVal'),f=document.getElementById('finalPrice');if(o)o.textContent='¥'+base;if(d)d.style.display=disc>0?'flex':'none';if(dv)dv.textContent='-¥'+disc;if(f)f.textContent='¥'+Math.max(0,base-disc)}
+
+render();
+</script>
+</body>
+</html>

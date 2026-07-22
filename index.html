@@ -41,13 +41,18 @@
     <!-- ===== 中间：主内容区 (font-size: 13px) ===== -->
     <main class="content" id="mainContent">
 
-      <!-- C端：服务目录 -->
-      <section id="view-catalog" class="view">
+      <!-- C端：服务目录（默认可见，JS 失败时至少看到内容） -->
+      <section id="view-catalog" class="view active">
         <div class="page-header">
           <h1 class="page-title">🛒 服务目录</h1>
           <p class="page-subtitle">选择您需要的养车服务，一键预约</p>
         </div>
-        <div class="service-grid" id="serviceGrid"></div>
+        <div class="service-grid" id="serviceGrid">
+          <div class="empty-state">
+            <div class="empty-icon">⏳</div>
+            <div class="empty-text">正在加载服务数据…</div>
+          </div>
+        </div>
       </section>
 
       <!-- C端：预约下单 -->

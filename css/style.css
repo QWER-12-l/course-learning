@@ -73,6 +73,7 @@ html, body {
 .app-container {
   display: grid;
   grid-template-columns: var(--sidebar-width) 1fr var(--chat-width);
+  grid-template-rows: 1fr;
   height: 100vh;
   overflow: hidden;
 }
@@ -85,9 +86,9 @@ html, body {
   color: #ccd6e0;
   display: flex;
   flex-direction: column;
-  overflow-y: auto;
   font-size: var(--font-base);
   user-select: none;
+  min-height: 0;  /* Grid 子元素允许收缩 */
 }
 
 .sidebar-header {
@@ -154,6 +155,8 @@ html, body {
 .sidebar-nav {
   flex: 1;
   padding: 12px 0;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .nav-section-title {
@@ -229,6 +232,7 @@ html, body {
   padding: 24px;
   font-size: var(--font-md);
   background: var(--color-bg);
+  min-height: 0;  /* Grid 子元素允许收缩，否则无法滚动 */
 }
 
 /* 视图容器 */
@@ -733,6 +737,7 @@ html, body {
   background: var(--color-bg-white);
   border-left: 1px solid var(--color-border);
   font-size: var(--font-lg);
+  min-height: 0;  /* Grid 子元素允许收缩，使内部 flex 滚动生效 */
 }
 
 .chat-header {
@@ -770,6 +775,7 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  min-height: 0;  /* Flex 子元素允许收缩，否则 overflow 不生效 */
 }
 
 .chat-message {

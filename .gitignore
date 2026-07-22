@@ -10,3 +10,10 @@ desktop.ini
 # 临时文件
 *.tmp
 *.log
+__pycache__/
+*.pyc
+
+# 大文件/二进制文件（不适合推送）
+*.xlsx
+*.docx
+*.pdf
